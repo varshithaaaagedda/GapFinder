@@ -1,0 +1,1500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>GapFinder — OpenAlex Research Signal Orb</title>
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3CradialGradient id='g' cx='35%25' cy='35%25' r='65%25'%3E%3Cstop offset='0%25' stop-color='%2367e8f9'/%3E%3Cstop offset='55%25' stop-color='%236366f1'/%3E%3Cstop offset='100%25' stop-color='%23090d1a'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='32' cy='32' r='28' fill='url(%23g)'/%3E%3C/svg%3E"
+  />
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg-0: #050814;
+      --bg-1: #0b1124;
+      --surface: rgba(15, 23, 42, 0.78);
+      --surface-sheet: rgba(12, 19, 38, 0.92);
+      --surface-strong: rgba(20, 30, 56, 0.92);
+      --border: rgba(148, 163, 184, 0.16);
+      --border-accent: rgba(103, 232, 249, 0.4);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --cyan: #67e8f9;
+      --indigo: #818cf8;
+      --emerald: #34d399;
+      --amber: #fbbf24;
+      --rose: #fb7185;
+      --radius-lg: 22px;
+      --radius-md: 14px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      width: 100%;
+      max-width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 50% 14%, rgba(56, 189, 248, 0.16), transparent 44%),
+        radial-gradient(circle at 80% 78%, rgba(99, 102, 241, 0.14), transparent 48%),
+        linear-gradient(180deg, var(--bg-0) 0%, var(--bg-1) 100%);
+      color: var(--text);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      display: flex;
+      justify-content: center;
+      padding: max(8px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom));
+    }
+
+    .shell {
+      width: 100%;
+      max-width: 460px;
+      height: 100%;
+      min-width: 0;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 2px 4px;
+      flex-shrink: 0;
+      min-width: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .brand-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 12px var(--cyan);
+      flex-shrink: 0;
+    }
+
+    .brand-name {
+      font-size: 0.96rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.71rem;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .status-pill[data-tone="live"] {
+      color: var(--emerald);
+      border-color: rgba(52, 211, 153, 0.35);
+    }
+
+    .status-pill[data-tone="cache"],
+    .status-pill[data-tone="cache-offline"] {
+      color: var(--amber);
+      border-color: rgba(251, 191, 36, 0.35);
+    }
+
+    .status-pill[data-tone="offline-preset"],
+    .status-pill[data-tone="offline-empty"] {
+      color: var(--rose);
+      border-color: rgba(251, 113, 133, 0.35);
+    }
+
+    .status-pill[data-tone="loading"] {
+      color: var(--cyan);
+      border-color: var(--border-accent);
+    }
+
+    .orb-stage {
+      position: relative;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 6px 12px 10px;
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(18px);
+      overflow: hidden;
+    }
+
+    .orb-canvas-wrap {
+      position: relative;
+      width: clamp(148px, 23dvh, 208px);
+      height: clamp(148px, 23dvh, 208px);
+      display: grid;
+      place-items: center;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: grab;
+    }
+
+    .orb-canvas-wrap:active {
+      cursor: grabbing;
+    }
+
+    #orbCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .orb-readout {
+      position: relative;
+      width: 100%;
+      text-align: center;
+      margin-top: -4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .count-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .count-value {
+      font-size: clamp(1.55rem, 3.2dvh, 1.95rem);
+      font-weight: 800;
+      line-height: 1.05;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .density-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 650;
+      background: rgba(99, 102, 241, 0.16);
+      border: 1px solid rgba(129, 140, 248, 0.34);
+      color: #c7d2fe;
+      white-space: nowrap;
+    }
+
+    .count-caption {
+      font-size: 0.72rem;
+      color: var(--muted);
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .density-summary {
+      margin: 2px 0 0;
+      font-size: 0.73rem;
+      line-height: 1.35;
+      color: #cbd5e1;
+      max-width: 42ch;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    /* Grounded mobile bottom sheet */
+    .bottom-sheet {
+      flex: 1;
+      min-height: 0;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      padding: 8px 12px 10px;
+      border-radius: 22px 22px 18px 18px;
+      background: var(--surface-sheet);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(18px);
+      overflow: hidden;
+    }
+
+    .sheet-handle {
+      width: 36px;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.34);
+      margin: 0 auto 2px;
+      flex-shrink: 0;
+    }
+
+    .search-row {
+      display: flex;
+      gap: 7px;
+      flex-shrink: 0;
+      min-width: 0;
+    }
+
+    .search-input {
+      flex: 1;
+      min-width: 0;
+      height: 40px;
+      padding: 0 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: rgba(5, 8, 20, 0.74);
+      color: var(--text);
+      font-size: 0.88rem;
+      outline: none;
+      transition: border-color 0.18s ease;
+    }
+
+    .search-input:focus {
+      border-color: var(--cyan);
+    }
+
+    .btn-primary,
+    .btn-icon {
+      height: 40px;
+      border-radius: var(--radius-md);
+      border: 1px solid transparent;
+      font-size: 0.84rem;
+      font-weight: 650;
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.15s ease, border-color 0.15s ease;
+      flex-shrink: 0;
+    }
+
+    .btn-primary {
+      padding: 0 15px;
+      background: linear-gradient(135deg, #22d3ee, #6366f1);
+      color: #040814;
+      white-space: nowrap;
+    }
+
+    .btn-icon {
+      width: 40px;
+      padding: 0;
+      background: rgba(15, 23, 42, 0.88);
+      border-color: var(--border);
+      color: var(--muted);
+      display: inline-grid;
+      place-items: center;
+    }
+
+    .btn-primary:active,
+    .btn-icon:active {
+      transform: scale(0.97);
+    }
+
+    .btn-primary:disabled,
+    .btn-icon:disabled {
+      opacity: 0.55;
+      cursor: wait;
+    }
+
+    .preset-strip {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding-bottom: 2px;
+      scrollbar-width: none;
+      flex-shrink: 0;
+      min-width: 0;
+    }
+
+    .preset-strip::-webkit-scrollbar {
+      display: none;
+    }
+
+    .preset-chip {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.75);
+      color: #cbd5e1;
+      font-size: 0.73rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease, box-shadow 0.2s ease;
+    }
+
+    .preset-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .preset-chip[aria-pressed="true"] {
+      border-color: var(--cyan);
+      color: var(--cyan);
+      background: rgba(34, 211, 238, 0.13);
+      box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.18);
+    }
+
+    .angle-focus {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 7px 10px;
+      border-radius: 11px;
+      background: rgba(30, 41, 59, 0.58);
+      border: 1px solid var(--border);
+      font-size: 0.73rem;
+      line-height: 1.34;
+      color: #cbd5e1;
+      flex-shrink: 0;
+      transition: border-color 0.25s ease, background-color 0.25s ease;
+    }
+
+    .angle-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .angle-focus[data-flash="true"] {
+      border-color: var(--cyan);
+      background: rgba(34, 211, 238, 0.13);
+    }
+
+    .angle-tag {
+      flex-shrink: 0;
+      font-size: 0.66rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--cyan);
+    }
+
+    .brief-btn {
+      border: 1px solid rgba(103, 232, 249, 0.35);
+      background: rgba(34, 211, 238, 0.1);
+      color: var(--cyan);
+      border-radius: 999px;
+      padding: 2px 9px;
+      font-size: 0.66rem;
+      font-weight: 650;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: opacity 0.15s ease, border-color 0.15s ease;
+    }
+
+    .brief-btn:disabled {
+      opacity: 0.55;
+      cursor: wait;
+    }
+
+    .angle-text {
+      min-width: 0;
+      overflow-wrap: anywhere;
+      max-height: 5.4em;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+
+    .notice-line {
+      margin: 0;
+      font-size: 0.71rem;
+      line-height: 1.34;
+      color: var(--amber);
+      display: none;
+      flex-shrink: 0;
+    }
+
+    .notice-line.visible {
+      display: block;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .section-title {
+      margin: 0;
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .cache-clear-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.71rem;
+      cursor: pointer;
+      padding: 2px 4px;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .papers-scroll {
+      flex: 1;
+      min-height: 92px;
+      min-width: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+      overscroll-behavior: contain;
+      -webkit-overflow-scrolling: touch;
+      padding-right: 2px;
+    }
+
+    .papers-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      min-width: 0;
+    }
+
+    .paper-item {
+      padding: 9px 10px;
+      border-radius: var(--radius-md);
+      background: var(--surface-strong);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+      overflow: hidden;
+    }
+
+    .paper-title {
+      font-size: 0.83rem;
+      font-weight: 600;
+      line-height: 1.32;
+      color: var(--text);
+      text-decoration: none;
+      overflow-wrap: anywhere;
+    }
+
+    .paper-title:hover {
+      color: var(--cyan);
+      text-decoration: underline;
+    }
+
+    .paper-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.7rem;
+      color: var(--muted);
+      min-width: 0;
+    }
+
+    .paper-year {
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(103, 232, 249, 0.1);
+      color: var(--cyan);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    .paper-url {
+      font-size: 0.71rem;
+      color: #a5b4fc;
+      text-decoration: none;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 100%;
+      display: block;
+    }
+
+    .paper-url:hover {
+      text-decoration: underline;
+    }
+
+    .empty-state {
+      margin: 0;
+      padding: 10px;
+      border-radius: var(--radius-md);
+      background: rgba(5, 8, 20, 0.55);
+      border: 1px dashed var(--border);
+      font-size: 0.76rem;
+      line-height: 1.4;
+      color: var(--muted);
+    }
+
+    .notes-footer {
+      flex-shrink: 0;
+      padding-top: 6px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      font-size: 0.68rem;
+      line-height: 1.32;
+      color: var(--muted);
+    }
+
+    .notes-footer strong {
+      color: #e2e8f0;
+    }
+
+    @media (max-height: 700px) {
+      .orb-stage {
+        padding: 4px 10px 7px;
+      }
+
+      .orb-canvas-wrap {
+        width: clamp(114px, 19dvh, 176px);
+        height: clamp(114px, 19dvh, 176px);
+      }
+
+      .density-summary {
+        -webkit-line-clamp: 1;
+      }
+
+      .bottom-sheet {
+        gap: 6px;
+        padding: 6px 10px 8px;
+      }
+    }
+
+    @media (max-height: 540px) {
+      html,
+      body {
+        height: auto;
+        min-height: 100dvh;
+        overflow-y: auto;
+        overflow-x: hidden;
+      }
+
+      .shell {
+        height: auto;
+        overflow: visible;
+      }
+
+      .bottom-sheet {
+        flex: 0 0 auto;
+        overflow: visible;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *,
+      *::before,
+      *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span class="brand-name">GapFinder</span>
+      </div>
+      <span id="statusPill" class="status-pill" data-tone="idle">Ready</span>
+    </header>
+
+    <section class="orb-stage" aria-label="Research signal orb">
+      <div
+        id="orbWrap"
+        class="orb-canvas-wrap"
+        title="Drag to rotate orb · Tap an orbiting node to focus a gap angle"
+      >
+        <canvas id="orbCanvas" aria-label="Animated 3D research orb"></canvas>
+      </div>
+      <div class="orb-readout">
+        <div class="count-row">
+          <div id="countValue" class="count-value">—</div>
+          <span id="densityBadge" class="density-badge">Initializing</span>
+        </div>
+        <div id="countCaption" class="count-caption">Broad OpenAlex matches (title, abstract, full text)</div>
+        <p id="densitySummary" class="density-summary"></p>
+      </div>
+    </section>
+
+    <section class="bottom-sheet" aria-label="Research gap controls and linked papers">
+      <div class="sheet-handle" aria-hidden="true"></div>
+
+      <form id="searchForm" class="search-row">
+        <input
+          id="queryInput"
+          class="search-input"
+          type="search"
+          name="query"
+          placeholder="e.g., tinyml arrhythmia edge"
+          autocomplete="off"
+          aria-label="Research topic query"
+        />
+        <button id="scanBtn" class="btn-primary" type="submit">Scan</button>
+        <button
+          id="refreshBtn"
+          class="btn-icon"
+          type="button"
+          title="Bypass cache and query OpenAlex live"
+          aria-label="Refresh live"
+        >
+          ↻
+        </button>
+      </form>
+
+      <div id="presetStrip" class="preset-strip" role="group" aria-label="Starter gap presets"></div>
+
+      <div id="angleFocus" class="angle-focus" data-flash="false">
+        <div class="angle-head">
+          <span id="angleTag" class="angle-tag">Angle</span>
+          <button
+            id="briefBtn"
+            class="brief-btn"
+            type="button"
+            title="Generate brief via /api/brief (with buildGapSummary fallback) and copy to clipboard"
+          >
+            Copy Brief
+          </button>
+        </div>
+        <span id="angleText" class="angle-text">Select a preset or tap an orbiting orb node.</span>
+      </div>
+
+      <p id="noticeLine" class="notice-line" role="status"></p>
+
+      <div class="section-head">
+        <h2 class="section-title">Top Linked Papers</h2>
+        <button id="clearCacheBtn" class="cache-clear-btn" type="button">Clear cache</button>
+      </div>
+
+      <div class="papers-scroll">
+        <ul id="papersList" class="papers-list"></ul>
+      </div>
+
+      <footer class="notes-footer" aria-label="Methodology and API notes">
+        <div><strong>Honest counts:</strong> <span id="honestDisclaimer"></span></div>
+        <div><strong>Source note:</strong> <span id="scholarNote"></span></div>
+      </footer>
+    </section>
+  </main>
+
+  <script type="module">
+    import { searchOpenAlexGaps, clearLocalCache, generateGapBrief } from "./src/api.js";
+    import {
+      GAP_PRESETS,
+      GOOGLE_SCHOLAR_NOTE,
+      HONEST_COUNT_DISCLAIMER,
+      classifyDensity,
+      normalizeQuery,
+      buildGapSummary
+    } from "./src/gaps.js";
+
+    const orbCanvas = document.getElementById("orbCanvas");
+    const orbWrap = document.getElementById("orbWrap");
+    const statusPill = document.getElementById("statusPill");
+    const countValue = document.getElementById("countValue");
+    const countCaption = document.getElementById("countCaption");
+    const densityBadge = document.getElementById("densityBadge");
+    const densitySummary = document.getElementById("densitySummary");
+    const searchForm = document.getElementById("searchForm");
+    const queryInput = document.getElementById("queryInput");
+    const scanBtn = document.getElementById("scanBtn");
+    const refreshBtn = document.getElementById("refreshBtn");
+    const presetStrip = document.getElementById("presetStrip");
+    const angleFocus = document.getElementById("angleFocus");
+    const angleTag = document.getElementById("angleTag");
+    const angleText = document.getElementById("angleText");
+    const briefBtn = document.getElementById("briefBtn");
+    const noticeLine = document.getElementById("noticeLine");
+    const papersList = document.getElementById("papersList");
+    const clearCacheBtn = document.getElementById("clearCacheBtn");
+    const honestDisclaimerEl = document.getElementById("honestDisclaimer");
+    const scholarNoteEl = document.getElementById("scholarNote");
+
+    honestDisclaimerEl.textContent = HONEST_COUNT_DISCLAIMER;
+    scholarNoteEl.textContent = GOOGLE_SCHOLAR_NOTE;
+
+    const NODE_ACCENTS = [
+      { rgb: [103, 232, 249], hex: "#67e8f9" },
+      { rgb: [167, 139, 250], hex: "#a78bfa" },
+      { rgb: [52, 211, 153], hex: "#34d399" },
+      { rgb: [251, 191, 36], hex: "#fbbf24" }
+    ];
+
+    const ORB_PALETTES = {
+      idle: { core: [103, 232, 249], rim: [99, 102, 241] },
+      loading: { core: [56, 189, 248], rim: [167, 139, 250] },
+      live: { core: [52, 211, 153], rim: [56, 189, 248] },
+      cache: { core: [251, 191, 36], rim: [129, 140, 248] },
+      "cache-offline": { core: [251, 191, 36], rim: [244, 114, 182] },
+      "offline-preset": { core: [251, 146, 60], rim: [148, 163, 184] },
+      "offline-empty": { core: [251, 113, 133], rim: [100, 116, 139] }
+    };
+
+    const reducedMotionQuery =
+      typeof window.matchMedia === "function"
+        ? window.matchMedia("(prefers-reduced-motion: reduce)")
+        : null;
+
+    function isReducedMotion() {
+      return Boolean(reducedMotionQuery && reducedMotionQuery.matches);
+    }
+
+    function clamp(value, min, max) {
+      return Math.min(max, Math.max(min, value));
+    }
+
+    // --- 3D Animated Orb State & Math ---
+    const orbState = {
+      tone: "idle",
+      targetIntensity: 0.5,
+      intensity: 0.5,
+      rotY: 0.35,
+      rotX: 0.24,
+      velY: 0.0045,
+      velX: 0,
+      orbitPhase: 0.25,
+      activePresetIndex: 0,
+      dragging: false,
+      pointerId: null,
+      lastX: 0,
+      lastY: 0,
+      travelDist: 0,
+      dragVelX: 0,
+      dragVelY: 0,
+      rafId: 0,
+      cssSize: 196,
+      projectedNodes: []
+    };
+
+    function createFibonacciSphere(samples) {
+      const points = [];
+      const goldenAngle = Math.PI * (3 - Math.sqrt(5));
+      for (let i = 0; i < samples; i += 1) {
+        const y = 1 - (i / (samples - 1)) * 2;
+        const radiusAtY = Math.sqrt(Math.max(0, 1 - y * y));
+        const theta = goldenAngle * i;
+        points.push({
+          x: Math.cos(theta) * radiusAtY,
+          y,
+          z: Math.sin(theta) * radiusAtY,
+          phase: i * 0.37
+        });
+      }
+      return points;
+    }
+
+    const spherePoints = createFibonacciSphere(150);
+
+    function rotateAndProject(x, y, z, rotX, rotY, radius, cx, cy) {
+      const cosY = Math.cos(rotY);
+      const sinY = Math.sin(rotY);
+      const x1 = x * cosY - z * sinY;
+      const z1 = z * cosY + x * sinY;
+
+      const cosX = Math.cos(rotX);
+      const sinX = Math.sin(rotX);
+      const y2 = y * cosX - z1 * sinX;
+      const z2 = z1 * cosX + y * sinX;
+
+      const fov = 3.35;
+      const scale = fov / (fov - z2);
+      return {
+        sx: cx + x1 * radius * scale,
+        sy: cy + y2 * radius * scale,
+        z: z2,
+        scale
+      };
+    }
+
+    function getOrbitNodeCoords(index, orbitPhase) {
+      const count = GAP_PRESETS.length;
+      const theta = orbitPhase + (index * Math.PI * 2) / count;
+      const orbitR = 1.24;
+      // Flat ring in XZ, tilted slightly around X and Z so nodes sweep around the orb
+      const rx = Math.cos(theta) * orbitR;
+      const ry0 = 0;
+      const rz0 = Math.sin(theta) * orbitR;
+
+      const tiltX = 0.42;
+      const y1 = ry0 * Math.cos(tiltX) - rz0 * Math.sin(tiltX);
+      const z1 = rz0 * Math.cos(tiltX) + ry0 * Math.sin(tiltX);
+
+      const tiltZ = -0.22;
+      const x2 = rx * Math.cos(tiltZ) - y1 * Math.sin(tiltZ);
+      const y2 = rx * Math.sin(tiltZ) + y1 * Math.cos(tiltZ);
+
+      return { x: x2, y: y2, z: z1 };
+    }
+
+    function syncCanvasSize() {
+      const size = Math.max(120, Math.round(orbWrap.clientWidth || 196));
+      const dpr = clamp(window.devicePixelRatio || 1, 1, 2);
+      const targetW = Math.round(size * dpr);
+      const targetH = Math.round(size * dpr);
+      if (orbCanvas.width !== targetW || orbCanvas.height !== targetH) {
+        orbCanvas.width = targetW;
+        orbCanvas.height = targetH;
+      }
+      orbState.cssSize = size;
+      return { size, dpr };
+    }
+
+    function drawOrbFrame(nowMs) {
+      const ctx = orbCanvas.getContext("2d");
+      if (!ctx) return;
+
+      const { size, dpr } = syncCanvasSize();
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const cx = size / 2;
+      const cy = size / 2;
+      const t = nowMs * 0.001;
+      const reduced = isReducedMotion();
+
+      orbState.intensity += (orbState.targetIntensity - orbState.intensity) * (reduced ? 1 : 0.08);
+
+      if (!orbState.dragging && !reduced) {
+        const baseSpin = orbState.tone === "loading" ? 0.014 : 0.0042;
+        orbState.velY += (baseSpin - orbState.velY) * 0.045;
+        orbState.velX *= 0.92;
+        orbState.rotY += orbState.velY;
+        orbState.rotX = clamp(orbState.rotX + orbState.velX, -1.35, 1.35);
+        orbState.orbitPhase += orbState.tone === "loading" ? 0.016 : 0.0048;
+      }
+
+      ctx.clearRect(0, 0, size, size);
+
+      const palette = ORB_PALETTES[orbState.tone] || ORB_PALETTES.idle;
+      const [cr, cg, cb] = palette.core;
+      const [rr, rg, rb] = palette.rim;
+      const pulse = reduced ? 1 : 1 + Math.sin(t * (orbState.tone === "loading" ? 5 : 2.0)) * 0.025;
+      const baseRadius = size * 0.275 * pulse;
+
+      // Ambient outer glow
+      const aura = ctx.createRadialGradient(cx, cy, baseRadius * 0.2, cx, cy, baseRadius * 1.75);
+      aura.addColorStop(0, `rgba(${cr}, ${cg}, ${cb}, ${(0.25 * orbState.intensity).toFixed(3)})`);
+      aura.addColorStop(0.55, `rgba(${rr}, ${rg}, ${rb}, ${(0.14 * orbState.intensity).toFixed(3)})`);
+      aura.addColorStop(1, "rgba(5, 8, 20, 0)");
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(cx, cy, baseRadius * 1.75, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Core sphere volume
+      const coreGrad = ctx.createRadialGradient(
+        cx - baseRadius * 0.28,
+        cy - baseRadius * 0.28,
+        baseRadius * 0.08,
+        cx,
+        cy,
+        baseRadius * 1.05
+      );
+      coreGrad.addColorStop(0, `rgba(${cr}, ${cg}, ${cb}, 0.34)`);
+      coreGrad.addColorStop(0.65, `rgba(${rr}, ${rg}, ${rb}, 0.14)`);
+      coreGrad.addColorStop(1, "rgba(15, 23, 42, 0.05)");
+      ctx.fillStyle = coreGrad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, baseRadius, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Project orbital ring curve in true 3D
+      ctx.beginPath();
+      const ringSegments = 48;
+      for (let i = 0; i <= ringSegments; i += 1) {
+        const theta = (i / ringSegments) * Math.PI * 2;
+        const rx = Math.cos(theta) * 1.24;
+        const rz0 = Math.sin(theta) * 1.24;
+        const y1 = -rz0 * Math.sin(0.42);
+        const z1 = rz0 * Math.cos(0.42);
+        const x2 = rx * Math.cos(-0.22) - y1 * Math.sin(-0.22);
+        const y2 = rx * Math.sin(-0.22) + y1 * Math.cos(-0.22);
+        const p = rotateAndProject(x2, y2, z1, orbState.rotX, orbState.rotY, baseRadius, cx, cy);
+        if (i === 0) ctx.moveTo(p.sx, p.sy);
+        else ctx.lineTo(p.sx, p.sy);
+      }
+      ctx.strokeStyle = `rgba(${cr}, ${cg}, ${cb}, 0.22)`;
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+
+      // Collect depth-sorted drawables: sphere lattice points + orbiting gap-angle nodes
+      const drawables = [];
+
+      for (const pt of spherePoints) {
+        const wobble = reduced ? 1 : 1 + Math.sin(t * 2.1 + pt.phase) * 0.025 * orbState.intensity;
+        const p = rotateAndProject(
+          pt.x * wobble,
+          pt.y * wobble,
+          pt.z * wobble,
+          orbState.rotX,
+          orbState.rotY,
+          baseRadius,
+          cx,
+          cy
+        );
+        drawables.push({ kind: "dot", ...p });
+      }
+
+      const nextProjectedNodes = [];
+      for (let i = 0; i < GAP_PRESETS.length; i += 1) {
+        const coords = getOrbitNodeCoords(i, orbState.orbitPhase);
+        const p = rotateAndProject(
+          coords.x,
+          coords.y,
+          coords.z,
+          orbState.rotX,
+          orbState.rotY,
+          baseRadius,
+          cx,
+          cy
+        );
+        const nodeInfo = { kind: "node", index: i, ...p };
+        nextProjectedNodes.push(nodeInfo);
+        drawables.push(nodeInfo);
+      }
+      orbState.projectedNodes = nextProjectedNodes;
+
+      drawables.sort((a, b) => a.z - b.z);
+
+      for (const item of drawables) {
+        if (item.kind === "dot") {
+          const depthAlpha = clamp((item.z + 1.15) / 2.15, 0.14, 0.94);
+          const dotSize = Math.max(0.85, 1.55 * item.scale);
+          const mix = clamp((item.z + 1) * 0.5, 0, 1);
+          const r = Math.round(rr + (cr - rr) * mix);
+          const g = Math.round(rg + (cg - rg) * mix);
+          const b = Math.round(rb + (cb - rb) * mix);
+
+          ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${depthAlpha.toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(item.sx, item.sy, dotSize, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          const accent = NODE_ACCENTS[item.index % NODE_ACCENTS.length];
+          const [nr, ng, nb] = accent.rgb;
+          const isActive = item.index === orbState.activePresetIndex;
+          const nodeAlpha = clamp((item.z + 1.4) / 2.4, 0.38, 1);
+          const nodeRadius = (isActive ? 5.6 : 4.2) * clamp(item.scale, 0.72, 1.35);
+
+          // Soft halo
+          ctx.fillStyle = `rgba(${nr}, ${ng}, ${nb}, ${(nodeAlpha * (isActive ? 0.32 : 0.18)).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(item.sx, item.sy, nodeRadius * 2.1, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Node core
+          ctx.fillStyle = `rgba(${nr}, ${ng}, ${nb}, ${nodeAlpha.toFixed(3)})`;
+          ctx.beginPath();
+          ctx.arc(item.sx, item.sy, nodeRadius, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Active target ring
+          if (isActive) {
+            ctx.strokeStyle = `rgba(241, 245, 249, ${(nodeAlpha * 0.9).toFixed(3)})`;
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.arc(item.sx, item.sy, nodeRadius + 3.2, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+        }
+      }
+    }
+
+    function loop(nowMs) {
+      drawOrbFrame(nowMs);
+      if (!isReducedMotion()) {
+        orbState.rafId = requestAnimationFrame(loop);
+      } else {
+        orbState.rafId = 0;
+      }
+    }
+
+    function requestOrbRender() {
+      if (isReducedMotion()) {
+        if (orbState.rafId) {
+          cancelAnimationFrame(orbState.rafId);
+          orbState.rafId = 0;
+        }
+        drawOrbFrame(performance.now());
+      } else if (!orbState.rafId) {
+        orbState.rafId = requestAnimationFrame(loop);
+      }
+    }
+
+    function findHitNode(clientX, clientY) {
+      const rect = orbCanvas.getBoundingClientRect();
+      const scaleX = rect.width ? orbState.cssSize / rect.width : 1;
+      const scaleY = rect.height ? orbState.cssSize / rect.height : 1;
+      const x = (clientX - rect.left) * scaleX;
+      const y = (clientY - rect.top) * scaleY;
+      const hitRadius = 28;
+
+      let best = null;
+      for (const node of orbState.projectedNodes) {
+        const dist = Math.hypot(node.sx - x, node.sy - y);
+        if (dist <= hitRadius) {
+          if (!best || node.z > best.z || (Math.abs(node.z - best.z) < 0.15 && dist < best.dist)) {
+            best = { ...node, dist };
+          }
+        }
+      }
+      return best;
+    }
+
+    orbWrap.addEventListener("pointerdown", (e) => {
+      orbState.dragging = true;
+      orbState.pointerId = e.pointerId;
+      orbState.lastX = e.clientX;
+      orbState.lastY = e.clientY;
+      orbState.travelDist = 0;
+      orbState.dragVelX = 0;
+      orbState.dragVelY = 0;
+
+      try {
+        orbWrap.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore if pointer capture is unsupported.
+      }
+    });
+
+    orbWrap.addEventListener("pointermove", (e) => {
+      if (!orbState.dragging) {
+        if (e.pointerType === "mouse") {
+          const hovered = findHitNode(e.clientX, e.clientY);
+          orbWrap.style.cursor = hovered ? "pointer" : "grab";
+        }
+        return;
+      }
+
+      const dx = e.clientX - orbState.lastX;
+      const dy = e.clientY - orbState.lastY;
+      orbState.lastX = e.clientX;
+      orbState.lastY = e.clientY;
+      orbState.travelDist += Math.hypot(dx, dy);
+
+      const dRotY = dx * 0.011;
+      const dRotX = dy * 0.011;
+      orbState.rotY += dRotY;
+      orbState.rotX = clamp(orbState.rotX + dRotX, -1.35, 1.35);
+
+      orbState.dragVelY = orbState.dragVelY * 0.55 + dRotY * 0.45;
+      orbState.dragVelX = orbState.dragVelX * 0.55 + dRotX * 0.45;
+
+      if (isReducedMotion()) {
+        drawOrbFrame(performance.now());
+      }
+    });
+
+    function handlePointerEnd(e) {
+      if (!orbState.dragging) return;
+      orbState.dragging = false;
+
+      if (orbState.pointerId !== null) {
+        try {
+          orbWrap.releasePointerCapture(orbState.pointerId);
+        } catch {
+          // Ignore if already released.
+        }
+        orbState.pointerId = null;
+      }
+
+      if (e.type === "pointerup" && orbState.travelDist < 8) {
+        const hit = findHitNode(e.clientX, e.clientY);
+        if (hit) {
+          selectGapPreset(hit.index, { fromOrb: true });
+          return;
+        }
+      }
+
+      if (!isReducedMotion()) {
+        orbState.velY = clamp(orbState.dragVelY, -0.14, 0.14);
+        orbState.velX = clamp(orbState.dragVelX, -0.09, 0.09);
+      } else {
+        drawOrbFrame(performance.now());
+      }
+    }
+
+    orbWrap.addEventListener("pointerup", handlePointerEnd);
+    orbWrap.addEventListener("pointercancel", handlePointerEnd);
+
+    if (reducedMotionQuery && typeof reducedMotionQuery.addEventListener === "function") {
+      reducedMotionQuery.addEventListener("change", () => {
+        requestOrbRender();
+      });
+    }
+
+    window.addEventListener("resize", () => {
+      requestOrbRender();
+    });
+
+    // --- UI Rendering ---
+    const SOURCE_LABELS = {
+      idle: "Ready",
+      loading: "Querying OpenAlex…",
+      live: "Live · OpenAlex",
+      cache: "Cached · localStorage",
+      "cache-offline": "Cached · Offline",
+      "offline-preset": "Offline · Snapshot",
+      "offline-empty": "Offline · Uncached"
+    };
+
+    let flashTimer = 0;
+    let currentGapData = null;
+
+    function formatCount(count) {
+      if (typeof count !== "number" || !Number.isFinite(count)) return "—";
+      return count.toLocaleString();
+    }
+
+    function updateAngleFocus(activeQuery, fromOrb = false, gapData = null) {
+      const normalized = normalizeQuery(activeQuery).toLowerCase();
+      const presetIdx = GAP_PRESETS.findIndex((p) => p.query.toLowerCase() === normalized);
+      orbState.activePresetIndex = presetIdx;
+
+      const preset = presetIdx >= 0 ? GAP_PRESETS[presetIdx] : null;
+      if (gapData) {
+        angleTag.textContent = preset ? preset.label : "Summary";
+        angleText.textContent = buildGapSummary({
+          query: gapData.query,
+          broadCount: gapData.broadCount,
+          topWorks: gapData.topWorks || gapData.papers || [],
+          angle: preset?.angle || ""
+        });
+      } else if (preset) {
+        angleTag.textContent = preset.label;
+        angleText.textContent = preset.angle;
+      } else if (normalized) {
+        angleTag.textContent = "Custom";
+        angleText.textContent = `Scanning OpenAlex broad matches for "${normalizeQuery(activeQuery)}".`;
+      } else {
+        angleTag.textContent = "Angle";
+        angleText.textContent = "Select a preset or tap an orbiting orb node.";
+      }
+
+      if (fromOrb && !isReducedMotion()) {
+        clearTimeout(flashTimer);
+        angleFocus.dataset.flash = "true";
+        flashTimer = setTimeout(() => {
+          angleFocus.dataset.flash = "false";
+        }, 700);
+      } else {
+        angleFocus.dataset.flash = "false";
+      }
+    }
+
+    function updatePresetHighlight(activeQuery, scrollIntoView = false) {
+      const normalized = normalizeQuery(activeQuery).toLowerCase();
+      const buttons = presetStrip.querySelectorAll(".preset-chip");
+      for (const btn of buttons) {
+        const presetQuery = (btn.dataset.query || "").toLowerCase();
+        const isMatch = presetQuery === normalized;
+        btn.setAttribute("aria-pressed", isMatch ? "true" : "false");
+        if (isMatch && scrollIntoView) {
+          btn.scrollIntoView({
+            inline: "nearest",
+            block: "nearest",
+            behavior: isReducedMotion() ? "auto" : "smooth"
+          });
+        }
+      }
+    }
+
+    function renderPapers(papers, broadCount) {
+      papersList.textContent = "";
+
+      if (!Array.isArray(papers) || papers.length === 0) {
+        const li = document.createElement("li");
+        const p = document.createElement("p");
+        p.className = "empty-state";
+        p.textContent =
+          broadCount === 0
+            ? "No OpenAlex works matched this exact query. Remember: 0 hits does not imply fast acceptance—try broader keywords or alternate terms."
+            : "No linked papers available for this state. Select a starter preset above or reconnect to query OpenAlex.";
+        li.appendChild(p);
+        papersList.appendChild(li);
+        return;
+      }
+
+      for (const paper of papers) {
+        const li = document.createElement("li");
+        li.className = "paper-item";
+
+        const titleLink = document.createElement("a");
+        titleLink.className = "paper-title";
+        titleLink.href = paper.url;
+        titleLink.target = "_blank";
+        titleLink.rel = "noopener noreferrer";
+        titleLink.textContent = paper.title;
+
+        const metaRow = document.createElement("div");
+        metaRow.className = "paper-meta";
+
+        const yearBadge = document.createElement("span");
+        yearBadge.className = "paper-year";
+        yearBadge.textContent = paper.year ? String(paper.year) : "n.d.";
+        metaRow.appendChild(yearBadge);
+
+        if (typeof paper.citations === "number") {
+          const cites = document.createElement("span");
+          cites.textContent = `${paper.citations.toLocaleString()} citations`;
+          metaRow.appendChild(cites);
+        }
+
+        if (paper.venue) {
+          const venue = document.createElement("span");
+          venue.textContent = paper.venue;
+          metaRow.appendChild(venue);
+        }
+
+        const urlLink = document.createElement("a");
+        urlLink.className = "paper-url";
+        urlLink.href = paper.url;
+        urlLink.target = "_blank";
+        urlLink.rel = "noopener noreferrer";
+        urlLink.textContent = paper.url;
+
+        li.appendChild(titleLink);
+        li.appendChild(metaRow);
+        li.appendChild(urlLink);
+        papersList.appendChild(li);
+      }
+    }
+
+    function setLoading(isLoading) {
+      scanBtn.disabled = isLoading;
+      refreshBtn.disabled = isLoading;
+      if (isLoading) {
+        statusPill.dataset.tone = "loading";
+        statusPill.textContent = SOURCE_LABELS.loading;
+        orbState.tone = "loading";
+        orbState.targetIntensity = 0.95;
+        requestOrbRender();
+      }
+    }
+
+    function renderResult(result, { fromOrb = false } = {}) {
+      const source = result.source || "idle";
+      statusPill.dataset.tone = source;
+      statusPill.textContent = SOURCE_LABELS[source] || "Ready";
+
+      orbState.tone = source;
+      orbState.targetIntensity =
+        typeof result.broadCount === "number"
+          ? Math.min(1, 0.38 + Math.log10(result.broadCount + 10) * 0.12)
+          : 0.45;
+
+      countValue.textContent = formatCount(result.broadCount);
+      countCaption.textContent = result.query
+        ? `Broad OpenAlex matches for "${result.query}"`
+        : "Broad OpenAlex matches (title, abstract, full text)";
+
+      const density = classifyDensity(result.broadCount);
+      densityBadge.textContent = density.band;
+      densitySummary.textContent = density.summary;
+
+      if (result.notice) {
+        noticeLine.textContent = result.notice;
+        noticeLine.classList.add("visible");
+      } else {
+        noticeLine.textContent = "";
+        noticeLine.classList.remove("visible");
+      }
+
+      const works = result.topWorks || result.papers || [];
+      const preset = GAP_PRESETS.find(
+        (p) => p.query.toLowerCase() === normalizeQuery(result.query).toLowerCase()
+      );
+      currentGapData = {
+        query: result.query,
+        broadCount: result.broadCount,
+        topWorks: works,
+        angle: preset?.angle || ""
+      };
+
+      updatePresetHighlight(result.query, fromOrb);
+      updateAngleFocus(result.query, fromOrb, currentGapData);
+      renderPapers(works, result.broadCount);
+      requestOrbRender();
+    }
+
+    async function copyTextWithFallback(text) {
+      if (!text) return false;
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch {
+        // Fall through to legacy textarea selection copy.
+      }
+
+      try {
+        const area = document.createElement("textarea");
+        area.value = text;
+        area.setAttribute("readonly", "");
+        area.style.position = "fixed";
+        area.style.top = "-9999px";
+        area.style.left = "-9999px";
+        area.style.opacity = "0";
+        document.body.appendChild(area);
+        area.focus();
+        area.select();
+        area.setSelectionRange(0, text.length);
+        const ok = typeof document.execCommand === "function" && document.execCommand("copy");
+        document.body.removeChild(area);
+        return Boolean(ok);
+      } catch {
+        return false;
+      }
+    }
+
+    async function handleBriefClick() {
+      const payload = currentGapData || {
+        query: normalizeQuery(queryInput.value),
+        broadCount: null,
+        topWorks: []
+      };
+      briefBtn.disabled = true;
+      briefBtn.textContent = "Drafting…";
+
+      const briefResult = await generateGapBrief(payload);
+      const copied = await copyTextWithFallback(briefResult.brief);
+
+      briefBtn.disabled = false;
+      briefBtn.textContent = copied ? "Copied ✓" : "Copy Brief";
+      setTimeout(() => {
+        if (!briefBtn.disabled) {
+          briefBtn.textContent = "Copy Brief";
+        }
+      }, 1800);
+
+      angleTag.textContent = briefResult.source === "gemini" ? "Gemini Brief" : "Local Summary";
+      angleText.textContent = briefResult.brief;
+
+      const copyStatus = copied
+        ? "Copied brief to clipboard."
+        : "Brief ready (clipboard blocked in this context).";
+      noticeLine.textContent = briefResult.notice
+        ? `${briefResult.notice} ${copyStatus}`
+        : copyStatus;
+      noticeLine.classList.add("visible");
+    }
+
+    async function runQuery(rawQuery, { forceRefresh = false, fromOrb = false } = {}) {
+      const cleaned = normalizeQuery(rawQuery);
+      queryInput.value = cleaned;
+      updatePresetHighlight(cleaned, fromOrb);
+      updateAngleFocus(cleaned, fromOrb);
+      setLoading(true);
+
+      const result = await searchOpenAlexGaps(cleaned, {
+        perPage: 5,
+        forceRefresh
+      });
+
+      setLoading(false);
+      renderResult(result, { fromOrb });
+    }
+
+    function selectGapPreset(index, { fromOrb = false } = {}) {
+      const preset = GAP_PRESETS[index];
+      if (!preset) return;
+      runQuery(preset.query, { fromOrb });
+    }
+
+    function buildPresets() {
+      GAP_PRESETS.forEach((preset, index) => {
+        const accent = NODE_ACCENTS[index % NODE_ACCENTS.length];
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "preset-chip";
+        btn.dataset.query = preset.query;
+        btn.title = preset.angle;
+        btn.setAttribute("aria-pressed", "false");
+
+        const dot = document.createElement("span");
+        dot.className = "preset-dot";
+        dot.style.background = accent.hex;
+        dot.setAttribute("aria-hidden", "true");
+
+        const label = document.createElement("span");
+        label.textContent = preset.label;
+
+        btn.appendChild(dot);
+        btn.appendChild(label);
+        btn.addEventListener("click", () => {
+          selectGapPreset(index, { fromOrb: false });
+        });
+        presetStrip.appendChild(btn);
+      });
+    }
+
+    searchForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      runQuery(queryInput.value);
+    });
+
+    refreshBtn.addEventListener("click", () => {
+      runQuery(queryInput.value || GAP_PRESETS[0].query, { forceRefresh: true });
+    });
+
+    clearCacheBtn.addEventListener("click", () => {
+      const removed = clearLocalCache();
+      noticeLine.textContent =
+        removed > 0
+          ? `Cleared ${removed} cached OpenAlex ${removed === 1 ? "query" : "queries"} from localStorage.`
+          : "localStorage cache is already empty.";
+      noticeLine.classList.add("visible");
+    });
+
+    briefBtn.addEventListener("click", handleBriefClick);
+
+    buildPresets();
+    requestOrbRender();
+    runQuery(GAP_PRESETS[0].query);
+  </script>
+</body>
+</html>
