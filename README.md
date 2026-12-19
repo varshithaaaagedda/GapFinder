@@ -2,6 +2,8 @@
 
 Minimal, mobile-first 3D research-gap radar for engineering students scoping literature and paper angles.
 
+**Live Demo:** [https://gapfinder-chi.vercel.app/](https://gapfinder-chi.vercel.app/)
+
 > **Honest-counts note:** Low or zero counts do **not** mean "fast acceptance" or guaranteed novelty—treat results as a triage shortlist, check synonyms, and verify baselines. Google Scholar has no official public bulk API for automated app queries, so GapFinder queries OpenAlex instead.
 
 ## Features
